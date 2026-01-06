@@ -1,0 +1,17 @@
+[Unit]
+Description=Feishu (Lark) Dice Bot Container
+After=network-online.target
+
+[Container]
+# Use the image name you tagged during build, e.g., localhost/feishu-dice-bot
+Image=localhost/feishu-dice-bot:latest
+
+# Mount the .env file if the app strictly requires it (though EnvironmentFile usually suffices for os.Getenv)
+Volume=%h/.config/feishu-dice-bot/env:/app/.env:ro
+
+[Service]
+Restart=always
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,29 @@
+# Instruction for LLM
+DEMO.md
+GEMINI.md
+
+# Binaries for programs
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.ko
+*.wasm
+
+# Test binary, generated with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with `-o` flag
+*.out
+
+# Editor directories and files
+.idea/
+.vscode/
+
+# Environment variables
+.env
+
+# Binary created by `go build`
+feishu-dice-bot
+feishu-dice-bot-go
