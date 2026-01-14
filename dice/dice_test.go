@@ -207,9 +207,9 @@ func TestEval_DiceLogic(t *testing.T) {
 		input    string
 		expected int
 	}{
-		{"5d1", 5},        // 5个1 相加
-		{"5d1^", 1},       // 5个1 取最大 -> 1
-		{"5d1v", 1},       // 5个1 取最小 -> 1
+		{"5d1", 5},
+		{"5d1^", 1},
+		{"5d1v", 1},
 		{" (2d1+2)*2", 8}, // (2+2)*2
 	}
 
@@ -335,6 +335,62 @@ func TestRollFunction(t *testing.T) {
 		_, _, err := Roll(tt)
 		if err == nil {
 			t.Errorf("Roll(%q) was expected to return an error, but it did not", tt)
+		}
+	}
+}
+
+// ==========================================
+// 6. Keep N Logic Tests (New Feature)
+// ==========================================
+
+func TestEval_KeepNLogic(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected int
+	}{
+		{"5d1^3", 3},  // 5 ones, keep 3 highest -> 3
+		{"5d1v2", 2},  // 5 ones, keep 2 lowest -> 2
+		{"5d1^0", 0},  // keep 0 -> 0
+		{"5d1v0", 0},  // keep 0 -> 0
+		{"5d1^10", 5}, // keep 10 (more than available) -> keep all 5 -> 5
+		{"5d1v10", 5}, // keep 10 (more than available) -> keep all 5 -> 5
+	}
+
+	for _, tt := range tests {
+		l := NewLexer(tt.input)
+		p := NewParser(l)
+		ast := p.Parse()
+		res, _ := ast.Eval()
+
+		if res != tt.expected {
+			t.Errorf("Keep N Logic error for %q. Expected %d, got %d", tt.input, tt.expected, res)
+		}
+	}
+}
+
+func TestParser_KeepNStructure(t *testing.T) {
+	tests := []struct {
+		input          string
+		expectedString string
+	}{
+		{
+			"4d6^3",
+			"[4d6^3]",
+		},
+		{
+			"2d20v1",
+			"[2d20v]",
+		},
+	}
+
+	for _, tt := range tests {
+		l := NewLexer(tt.input)
+		p := NewParser(l)
+		ast := p.Parse()
+
+		if ast.String() != tt.expectedString {
+			t.Errorf("Parser error for input %q.\nExpected: %s\nGot:      %s",
+				tt.input, tt.expectedString, ast.String())
 		}
 	}
 }

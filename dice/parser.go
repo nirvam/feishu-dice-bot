@@ -127,17 +127,35 @@ func (p *Parser) parseFactor() Expr {
 			panic("expected dice sides or 'F' after 'd'")
 		}
 
-		// 检查后缀修饰符 (^ 或 v) - 对于 Fudge Dice 通常不适用，但也允许语法通过
+		// 检查后缀修饰符 (^ 或 v) 和可选的数量
 		keep := "all"
+		keepCount := 1
+
 		if p.curTokenIs(TOKEN_HIGH) {
 			keep = "high"
 			p.nextToken()
+			// Optional Keep Count
+			if p.curTokenIs(TOKEN_INT) {
+				val, err := strconv.Atoi(p.curToken.Value)
+				if err == nil {
+					keepCount = val
+					p.nextToken()
+				}
+			}
 		} else if p.curTokenIs(TOKEN_LOW) {
 			keep = "low"
 			p.nextToken()
+			// Optional Keep Count
+			if p.curTokenIs(TOKEN_INT) {
+				val, err := strconv.Atoi(p.curToken.Value)
+				if err == nil {
+					keepCount = val
+					p.nextToken()
+				}
+			}
 		}
 
-		return &DiceExpr{Count: count, Sides: sides, IsFudge: isFudge, Keep: keep}
+		return &DiceExpr{Count: count, Sides: sides, IsFudge: isFudge, Keep: keep, KeepCount: keepCount}
 	}
 
 	panic(fmt.Sprintf("unexpected token: %s", p.curToken.Value))

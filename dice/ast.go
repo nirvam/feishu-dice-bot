@@ -28,10 +28,11 @@ func (n *IntegerLiteral) String() string { return fmt.Sprintf("%d", n.Value) }
 
 // DiceExpr 代表掷骰动作，例如 "3d20^", "4dF"
 type DiceExpr struct {
-	Count   int    // 骰子数量
-	Sides   int    // 骰子面数 (IsFudge=true 时忽略)
-	IsFudge bool   // 是否为 FATE/Fudge 骰子
-	Keep    string // "all", "high" (^), "low" (v)
+	Count     int    // 骰子数量
+	Sides     int    // 骰子面数 (IsFudge=true 时忽略)
+	IsFudge   bool   // 是否为 FATE/Fudge 骰子
+	Keep      string // "all", "high" (^), "low" (v)
+	KeepCount int    // 取几个 (默认为 1，如果 Keep != "all")
 }
 
 func (n *DiceExpr) Eval() (int, string) {
@@ -72,18 +73,60 @@ func (n *DiceExpr) Eval() (int, string) {
 		// 处理特殊修饰符 ^ (取最大) 和 v (取最小)
 		switch n.Keep {
 		case "high":
-			// 为了显示原始顺序，我们先拷贝一份用于排序计算
+			// Copy for sorting
 			sortedRolls := make([]int, len(rolls))
 			copy(sortedRolls, rolls)
 			sort.Ints(sortedRolls)
-			result = sortedRolls[len(sortedRolls)-1]
-			rollStr = fmt.Sprintf("max%v", rolls)
+
+			// Take Highest N
+			keep := n.KeepCount
+			if keep > len(rolls) {
+				keep = len(rolls)
+			}
+			if keep < 0 {
+				keep = 0
+			}
+
+			// slices are [low:high], so for highest N from sorted (ascending), we want [len-keep : len]
+			keptRolls := sortedRolls[len(sortedRolls)-keep:]
+			sum := 0
+			for _, r := range keptRolls {
+				sum += r
+			}
+			result = sum
+			if keep == 1 {
+				rollStr = fmt.Sprintf("max%v", rolls)
+			} else {
+				rollStr = fmt.Sprintf("max%d%v", keep, rolls)
+			}
+
 		case "low":
 			sortedRolls := make([]int, len(rolls))
 			copy(sortedRolls, rolls)
 			sort.Ints(sortedRolls)
-			result = sortedRolls[0]
-			rollStr = fmt.Sprintf("min%v", rolls)
+
+			// Take Lowest N
+			keep := n.KeepCount
+			if keep > len(rolls) {
+				keep = len(rolls)
+			}
+			if keep < 0 {
+				keep = 0
+			}
+
+			// Lowest N from sorted (ascending) are [0 : keep]
+			keptRolls := sortedRolls[:keep]
+			sum := 0
+			for _, r := range keptRolls {
+				sum += r
+			}
+			result = sum
+			if keep == 1 {
+				rollStr = fmt.Sprintf("min%v", rolls)
+			} else {
+				rollStr = fmt.Sprintf("min%d%v", keep, rolls)
+			}
+
 		default:
 			// 默认累加
 			sum := 0
@@ -105,9 +148,17 @@ func (n *DiceExpr) String() string {
 	suffix := ""
 	switch n.Keep {
 	case "high":
-		suffix = "^"
+		if n.KeepCount > 1 {
+			suffix = fmt.Sprintf("^%d", n.KeepCount)
+		} else {
+			suffix = "^"
+		}
 	case "low":
-		suffix = "v"
+		if n.KeepCount > 1 {
+			suffix = fmt.Sprintf("v%d", n.KeepCount)
+		} else {
+			suffix = "v"
+		}
 	}
 	return fmt.Sprintf("[%dd%d%s]", n.Count, n.Sides, suffix)
 }
