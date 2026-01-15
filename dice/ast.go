@@ -10,9 +10,27 @@ import (
 // 1. AST 定义 (Abstract Syntax Tree)
 // ==========================================
 
+// Statistics holds metadata about the roll execution
+type Statistics struct {
+	DiceCount    int // Total number of dice rolled
+	NaturalSum   int // Sum of all natural die results (before keep/drop)
+	CriticalHigh int // Count of natural max rolls (e.g., 6 on d6, 20 on d20)
+	CriticalLow  int // Count of natural min rolls (e.g., 1 on d6/d20)
+}
+
+// Add combines two statistics objects
+func (s Statistics) Add(other Statistics) Statistics {
+	return Statistics{
+		DiceCount:    s.DiceCount + other.DiceCount,
+		NaturalSum:   s.NaturalSum + other.NaturalSum,
+		CriticalHigh: s.CriticalHigh + other.CriticalHigh,
+		CriticalLow:  s.CriticalLow + other.CriticalLow,
+	}
+}
+
 // Expr 是所有 AST 节点的通用接口
 type Expr interface {
-	Eval() (int, string)
+	Eval() (int, string, Statistics)
 	String() string // 用于打印树结构方便调试
 }
 
@@ -21,8 +39,8 @@ type IntegerLiteral struct {
 	Value int
 }
 
-func (n *IntegerLiteral) Eval() (int, string) {
-	return n.Value, fmt.Sprintf("%d", n.Value)
+func (n *IntegerLiteral) Eval() (int, string, Statistics) {
+	return n.Value, fmt.Sprintf("%d", n.Value), Statistics{}
 }
 func (n *IntegerLiteral) String() string { return fmt.Sprintf("%d", n.Value) }
 
@@ -35,26 +53,42 @@ type DiceExpr struct {
 	KeepCount int    // 取几个 (默认为 1，如果 Keep != "all")
 }
 
-func (n *DiceExpr) Eval() (int, string) {
+func (n *DiceExpr) Eval() (int, string, Statistics) {
 	rolls := make([]int, n.Count)
 	fudgeSymbols := make([]string, n.Count) // 用于 FATE 骰子的显示
+	stats := Statistics{
+		DiceCount: n.Count,
+	}
 
 	for i := 0; i < n.Count; i++ {
 		if n.IsFudge {
 			// Fudge: -1, 0, +1
 			val := rand.Intn(3) - 1
 			rolls[i] = val
+			stats.NaturalSum += val // Note: Fudge natural sum might be negative or zero
+
 			switch val {
 			case 1:
 				fudgeSymbols[i] = "+"
+				stats.CriticalHigh++ // For Fudge, + is max
 			case -1:
 				fudgeSymbols[i] = "-"
+				stats.CriticalLow++ // For Fudge, - is min
 			default:
 				fudgeSymbols[i] = "_" // 使用 _ 代表 0/空面，视觉上更清晰
 			}
 		} else {
 			// Standard Dice
-			rolls[i] = rand.Intn(n.Sides) + 1
+			val := rand.Intn(n.Sides) + 1
+			rolls[i] = val
+			stats.NaturalSum += val
+
+			if val == n.Sides {
+				stats.CriticalHigh++
+			}
+			if val == 1 {
+				stats.CriticalLow++
+			}
 		}
 	}
 
@@ -138,7 +172,7 @@ func (n *DiceExpr) Eval() (int, string) {
 		}
 	}
 
-	return result, rollStr
+	return result, rollStr, stats
 }
 
 func (n *DiceExpr) String() string {
@@ -170,9 +204,9 @@ type BinaryExpr struct {
 	Op    string // "+", "-", "*"
 }
 
-func (n *BinaryExpr) Eval() (int, string) {
-	lVal, lStr := n.Left.Eval()
-	rVal, rStr := n.Right.Eval()
+func (n *BinaryExpr) Eval() (int, string, Statistics) {
+	lVal, lStr, lStats := n.Left.Eval()
+	rVal, rStr, rStats := n.Right.Eval()
 
 	var res int
 	switch n.Op {
@@ -186,7 +220,7 @@ func (n *BinaryExpr) Eval() (int, string) {
 		res = 0
 	}
 
-	return res, fmt.Sprintf("(%s %s %s)", lStr, n.Op, rStr)
+	return res, fmt.Sprintf("(%s %s %s)", lStr, n.Op, rStr), lStats.Add(rStats)
 }
 
 func (n *BinaryExpr) String() string {

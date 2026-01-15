@@ -121,7 +121,7 @@ func TestEval_Deterministic(t *testing.T) {
 		l := NewLexer(tt.input)
 		p := NewParser(l)
 		ast := p.Parse()
-		result, _ := ast.Eval()
+		result, _, _ := ast.Eval()
 
 		if result != tt.expected {
 			t.Errorf("Eval error for %q. Expected %d, got %d", tt.input, tt.expected, result)
@@ -155,7 +155,7 @@ func TestEval_DiceRange(t *testing.T) {
 
 		// 每个表达式跑 100 次，确保不越界
 		for i := 0; i < 100; i++ {
-			res, _ := ast.Eval()
+			res, _, _ := ast.Eval()
 			if res < tt.min || res > tt.max {
 				t.Errorf("Dice range error for %q. Got %d, expect between %d and %d",
 					tt.input, res, tt.min, tt.max)
@@ -182,7 +182,7 @@ func TestEval_FudgeRange(t *testing.T) {
 		ast := p.Parse()
 
 		for i := 0; i < 100; i++ {
-			res, details := ast.Eval()
+			res, details, _ := ast.Eval()
 			if res < tt.min || res > tt.max {
 				t.Errorf("Fudge range error for %q. Got %d, expect between %d and %d. Details: %s",
 					tt.input, res, tt.min, tt.max, details)
@@ -217,7 +217,7 @@ func TestEval_DiceLogic(t *testing.T) {
 		l := NewLexer(tt.input)
 		p := NewParser(l)
 		ast := p.Parse()
-		res, _ := ast.Eval()
+		res, _, _ := ast.Eval()
 
 		if res != tt.expected {
 			t.Errorf("Dice Logic error for %q. Expected %d, got %d", tt.input, tt.expected, res)
@@ -243,9 +243,9 @@ func TestEval_ComplexKeepLogic(t *testing.T) {
 	sumLow := 0
 
 	for range iterations {
-		valHigh, _ := pHigh.Eval()
+		valHigh, _, _ := pHigh.Eval()
 		sumHigh += valHigh
-		valLow, _ := pLow.Eval()
+		valLow, _, _ := pLow.Eval()
 		sumLow += valLow
 	}
 
@@ -275,7 +275,7 @@ func TestEval_StringFormat(t *testing.T) {
 		l := NewLexer(tt.input)
 		p := NewParser(l)
 		ast := p.Parse()
-		_, str := ast.Eval()
+		_, str, _ := ast.Eval()
 
 		// Use strings.HasPrefix would be better but I'll stick to basic go as I don't want to add imports if not needed.
 		// Wait, imports are at top. I should use manual check or add import if needed.
@@ -305,7 +305,7 @@ func TestRollFunction(t *testing.T) {
 	for _, tt := range validTests {
 		// Run multiple times to check statistical range
 		for i := 0; i < 50; i++ {
-			total, details, err := Roll(tt.input)
+			total, details, _, err := Roll(tt.input)
 			if err != nil {
 				t.Errorf("Roll(%q) returned an unexpected error: %v", tt.input, err)
 				break // No need to continue if it errors
@@ -332,7 +332,7 @@ func TestRollFunction(t *testing.T) {
 	}
 
 	for _, tt := range invalidTests {
-		_, _, err := Roll(tt)
+		_, _, _, err := Roll(tt)
 		if err == nil {
 			t.Errorf("Roll(%q) was expected to return an error, but it did not", tt)
 		}
@@ -360,7 +360,7 @@ func TestEval_KeepNLogic(t *testing.T) {
 		l := NewLexer(tt.input)
 		p := NewParser(l)
 		ast := p.Parse()
-		res, _ := ast.Eval()
+		res, _, _ := ast.Eval()
 
 		if res != tt.expected {
 			t.Errorf("Keep N Logic error for %q. Expected %d, got %d", tt.input, tt.expected, res)
@@ -392,5 +392,75 @@ func TestParser_KeepNStructure(t *testing.T) {
 			t.Errorf("Parser error for input %q.\nExpected: %s\nGot:      %s",
 				tt.input, tt.expectedString, ast.String())
 		}
+	}
+}
+
+// ==========================================
+// 7. Statistics Logic Tests (New Feature)
+// ==========================================
+
+func TestStatsLogic(t *testing.T) {
+	// Test that statistics are correctly aggregated
+	// We use "d1" to ensure deterministic outcomes where possible
+
+	// Case 1: Simple Addition
+	// 5d1 (5 ones) + 3d1 (3 ones) -> Total 8 dice, sum 8, 8 criticals (1 on d1 is both max and min?)
+	// Note: For d1, 1 is max (1) and min (1). So both counters should increment?
+	// Logic in ast.go:
+	// if val == n.Sides { stats.CriticalHigh++ }
+	// if val == 1 { stats.CriticalLow++ }
+	// For d1: 1 == 1 (High++), 1 == 1 (Low++). Yes.
+
+	input := "5d1 + 3d1"
+	_, _, stats, err := Roll(input)
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if stats.DiceCount != 8 {
+		t.Errorf("Expected DiceCount 8, got %d", stats.DiceCount)
+	}
+	if stats.NaturalSum != 8 {
+		t.Errorf("Expected NaturalSum 8, got %d", stats.NaturalSum)
+	}
+	if stats.CriticalHigh != 8 {
+		t.Errorf("Expected CriticalHigh 8, got %d", stats.CriticalHigh)
+	}
+	if stats.CriticalLow != 8 {
+		t.Errorf("Expected CriticalLow 8, got %d", stats.CriticalLow)
+	}
+
+	// Case 2: Fudge Dice
+	// 4dF. 4 dice.
+	// Critical High: +1 (val 1)
+	// Critical Low: -1 (val -1)
+	inputFudge := "100dF" // roll many to likely get some +/-
+	_, _, statsF, errF := Roll(inputFudge)
+	if errF != nil {
+		t.Fatalf("Unexpected error: %v", errF)
+	}
+	if statsF.DiceCount != 100 {
+		t.Errorf("Expected DiceCount 100, got %d", statsF.DiceCount)
+	}
+	// Verify that CriticalHigh + CriticalLow + Blanks = 100
+	// We can't verify exact counts, but we can verify logic consistency if we could access blanks,
+	// but we only track High/Low.
+	// Just ensure they are >= 0.
+	if statsF.CriticalHigh < 0 || statsF.CriticalLow < 0 {
+		t.Errorf("Negative critical counts in Fudge")
+	}
+
+	// Case 3: Mixed
+	// 2d1 + 5
+	inputMixed := "2d1 + 5"
+	_, _, statsM, errM := Roll(inputMixed)
+	if errM != nil {
+		t.Fatalf("Unexpected error: %v", errM)
+	}
+	if statsM.DiceCount != 2 {
+		t.Errorf("Expected DiceCount 2, got %d", statsM.DiceCount)
+	}
+	if statsM.NaturalSum != 2 {
+		t.Errorf("Expected NaturalSum 2, got %d", statsM.NaturalSum)
 	}
 }

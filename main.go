@@ -15,6 +15,7 @@ import (
 	larkws "github.com/larksuite/oapi-sdk-go/v3/ws"
 
 	"feishu-dice-bot-go/dice"
+	"feishu-dice-bot-go/stats"
 )
 
 func main() {
@@ -36,8 +37,10 @@ func main() {
 	}
 	fmt.Printf("Reply format: %s\n", replyFormat)
 
+	statsManager := stats.NewStatsManager()
+
 	eventHandler := dispatcher.NewEventDispatcher("", "").OnP2MessageReceiveV1(func(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
-		return handleMessage(ctx, client, event, replyFormat)
+		return handleMessage(ctx, client, event, replyFormat, statsManager)
 	})
 
 	wsClient := larkws.NewClient(appID, appSecret,
@@ -52,7 +55,7 @@ func main() {
 }
 
 // handleMessage processes the incoming message event
-func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2MessageReceiveV1, replyFormat string) error {
+func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2MessageReceiveV1, replyFormat string, sm *stats.StatsManager) error {
 	// 1. Defensive checks for nil pointers
 	if event == nil || event.Event == nil || event.Event.Message == nil || event.Event.Message.Content == nil {
 		fmt.Println("Received invalid event structure (nil fields)")
@@ -77,12 +80,65 @@ func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2Mes
 	}
 	text = strings.TrimSpace(text)
 
+	// Special Command: /stats
+	if text == "/stats" || text == ".stat" || text == "统计" {
+		// Generate Card
+		statsData := sm.GetReportData()
+		cardContent, err := NewStatsCard(statsData)
+		if err != nil {
+			// Fallback to text
+			fmt.Printf("Error generating stats card: %v\n", err)
+			report := sm.GetReport()
+			_, _ = client.Im.Message.Reply(ctx, larkim.NewReplyMessageReqBuilder().
+				MessageId(*event.Event.Message.MessageId).
+				Body(larkim.NewReplyMessageReqBodyBuilder().
+					Content(fmt.Sprintf("{\"text\":\"%s\"}", strings.ReplaceAll(report, "\n", "\\n"))).
+					MsgType("text").Build()).
+				Build())
+			return nil
+		}
+
+		// Send Card
+		_, err = client.Im.Message.Reply(ctx, larkim.NewReplyMessageReqBuilder().
+			MessageId(*event.Event.Message.MessageId).
+			Body(larkim.NewReplyMessageReqBodyBuilder().
+				Content(cardContent).
+				MsgType("interactive").Build()).
+			Build())
+		
+		if err != nil {
+			fmt.Printf("Error sending stats reply: %v\n", err)
+			return err
+		}
+		return nil
+	}
+
 	// 4. Roll the Dice
-	total, result, err := dice.Roll(text)
+	total, result, rollStats, err := dice.Roll(text)
 	if err != nil {
 		// Optional: We could just ignore if it's not a valid dice command, 
 		// but for now we reply with the error as per original logic.
 		result = err.Error()
+	} else {
+		// Record statistics if successful
+		if event.Event.Sender != nil && event.Event.Sender.SenderId != nil {
+			var userID string
+			senderID := event.Event.Sender.SenderId
+			if senderID.UserId != nil {
+				userID = *senderID.UserId
+			} else if senderID.OpenId != nil {
+				userID = *senderID.OpenId
+			} else if senderID.UnionId != nil {
+				userID = *senderID.UnionId
+			}
+
+			if userID != "" {
+				fmt.Printf("Recording stats for user: %s (Dice: %d, Sum: %d)\n", userID, rollStats.DiceCount, rollStats.NaturalSum)
+				sm.RecordRoll(userID, rollStats)
+			} else {
+				fmt.Println("Warning: Could not identify user (all IDs nil), stats not recorded.")
+			}
+		}
 	}
 
 	if event.Event.Message.MessageId == nil {
