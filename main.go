@@ -30,8 +30,14 @@ func main() {
 
 	client := lark.NewClient(appID, appSecret)
 
+	replyFormat := os.Getenv("REPLY_FORMAT")
+	if replyFormat == "" {
+		replyFormat = "text"
+	}
+	fmt.Printf("Reply format: %s\n", replyFormat)
+
 	eventHandler := dispatcher.NewEventDispatcher("", "").OnP2MessageReceiveV1(func(ctx context.Context, event *larkim.P2MessageReceiveV1) error {
-		return handleMessage(ctx, client, event)
+		return handleMessage(ctx, client, event, replyFormat)
 	})
 
 	wsClient := larkws.NewClient(appID, appSecret,
@@ -46,7 +52,7 @@ func main() {
 }
 
 // handleMessage processes the incoming message event
-func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2MessageReceiveV1) error {
+func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2MessageReceiveV1, replyFormat string) error {
 	// 1. Defensive checks for nil pointers
 	if event == nil || event.Event == nil || event.Event.Message == nil || event.Event.Message.Content == nil {
 		fmt.Println("Received invalid event structure (nil fields)")
@@ -84,15 +90,30 @@ func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2Mes
 		return nil
 	}
 
-	// 5. Reply to the user
-	respBody := fmt.Sprintf("{\"text\":\"%s = %d\"}", result, total)
+		// 5. Reply to the user
+		var respBody string
+		var msgType string
 	
+		if replyFormat == "card" {
+			cardContent, err := constructCard(text, result, total)
+			if err != nil {
+				fmt.Printf("Error constructing card: %v\n", err)
+				// Fallback to text on error
+				msgType = "text"
+				respBody = fmt.Sprintf("{\"text\":\"%s = %d\"}", result, total)
+			} else {
+				msgType = "interactive"
+				respBody = cardContent
+			}
+		} else {
+			msgType = "text"
+			respBody = fmt.Sprintf("{\"text\":\"%s = %d\"}", result, total)
+		}
 	_, err = client.Im.Message.Reply(ctx, larkim.NewReplyMessageReqBuilder().
-		MessageId(*event.Event.Message.MessageId).
-		Body(larkim.NewReplyMessageReqBodyBuilder().
-			Content(respBody).
-			MsgType("text").
-			Build()).
+	                MessageId(*event.Event.Message.MessageId).
+	                Body(larkim.NewReplyMessageReqBodyBuilder().
+	                        Content(respBody).
+	                        MsgType(msgType).			Build()).
 		Build())
 
 	if err != nil {
