@@ -1,0 +1,7 @@
+services:
+  feishu-dice-bot:
+    image: ghcr.io/nirvam/feishu-dice-bot:latest
+    container_name: feishu-dice-bot
+    restart: always
+    env_file:
+      - .env

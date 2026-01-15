@@ -55,44 +55,38 @@ go run .
 
 ## 🛠 Deployment (生产级部署)
 
-推荐使用 **Podman** + **Quadlet**。无需 Docker Daemon，无需 Root 权限。
+推荐使用 **Docker Compose** 或 **Podman Quadlet**。无需复杂的构建步骤，直接使用现成的镜像。
+
+### 方式 A: Docker Compose (推荐) 🐳
+
+最通用的部署方式，适合所有 Docker 用户。
+
+1.  **准备文件**:
+    确保目录中有 `docker-compose.yml` 和 `.env` 文件。
+
+2.  **启动服务**:
+    ```bash
+    docker-compose up -d
+    ```
+
+### 方式 B: Podman Quadlet (推荐 Linux 玩家) ✨
+
+将容器作为 Systemd 服务管理，配置即代码。无需 Docker Daemon，无需 Root 权限。
 
 > 优雅，真是太优雅了！
 
-### 方式 A: 标准 Docker/Podman 命令
-
-```bash
-# 1. 构建镜像
-podman build -t feishu-dice-bot .
-
-# 2. 运行容器
-podman run -d --name my-dice-bot \
-  --env-file .env \
-  --restart always \
-  feishu-dice-bot
-```
-
-### 方式 B: The "Quadlet" Way (推荐 Linux 玩家) ✨
-
-将容器作为 Systemd 服务管理，配置即代码。
-
-1.  **构建镜像 (必选)**:
-    Quadlet 配置依赖本地镜像 `localhost/feishu-dice-bot:latest`。
-    ```bash
-    podman build -t feishu-dice-bot .
-    ```
-
-2.  **准备配置目录**:
+1.  **准备配置目录**:
     ```bash
     mkdir -p ~/.config/containers/systemd
     mkdir -p ~/.config/feishu-dice-bot
     ```
 
-3.  **放置配置文件**:
+2.  **放置配置文件**:
     *   将 `.env` 放入 `~/.config/feishu-dice-bot/env`（`feishu-dice-bot.container` 默认读取的路径）
     *   将 `feishu-dice-bot.container` 放入 `~/.config/containers/systemd/`
+    *   *(可选)* 编辑 `feishu-dice-bot.container` 确认 `Image` 指向 `ghcr.io/nirvam/feishu-dice-bot:latest`。
 
-4.  **激活服务**:
+3.  **激活服务**:
     ```bash
     systemctl --user daemon-reload
     systemctl --user start feishu-dice-bot
@@ -102,7 +96,17 @@ podman run -d --name my-dice-bot \
     sudo loginctl enable-linger $YOUR_USER
     ```
 
-    *搞定。现在你的机器人已经是一个标准的 Systemd 服务了。*
+### 方式 C: 标准 Docker/Podman CLI
+
+如果你只想快速跑一下：
+
+```bash
+# 直接运行预构建镜像
+podman run -d --name my-dice-bot \
+  --env-file .env \
+  --restart always \
+  ghcr.io/nirvam/feishu-dice-bot:latest
+```
 
 ## 📝 Dice 指令速查
 
