@@ -6,13 +6,9 @@ import (
 	"sort"
 )
 
-// ==========================================
-// 1. AST 定义 (Abstract Syntax Tree)
-// ==========================================
-
 // Statistics holds metadata about the roll execution
 type Statistics struct {
-	DiceCount    int // Total number of dice rolled
+	DiceCount    int
 	NaturalSum   int // Sum of all natural die results (before keep/drop)
 	CriticalHigh int // Count of natural max rolls (e.g., 6 on d6, 20 on d20)
 	CriticalLow  int // Count of natural min rolls (e.g., 1 on d6/d20)
@@ -28,13 +24,13 @@ func (s Statistics) Add(other Statistics) Statistics {
 	}
 }
 
-// Expr 是所有 AST 节点的通用接口
+// Expr is the common interface for all AST nodes
 type Expr interface {
 	Eval() (int, string, Statistics)
-	String() string // 用于打印树结构方便调试
+	String() string
 }
 
-// IntegerLiteral 代表纯数字，例如 "2", "5"
+// IntegerLiteral represents a pure number, e.g., "2", "5"
 type IntegerLiteral struct {
 	Value int
 }
@@ -44,18 +40,18 @@ func (n *IntegerLiteral) Eval() (int, string, Statistics) {
 }
 func (n *IntegerLiteral) String() string { return fmt.Sprintf("%d", n.Value) }
 
-// DiceExpr 代表掷骰动作，例如 "3d20^", "4dF"
+// DiceExpr represents a dice rolling action, e.g., "3d20^", "4dF"
 type DiceExpr struct {
-	Count     int    // 骰子数量
-	Sides     int    // 骰子面数 (IsFudge=true 时忽略)
-	IsFudge   bool   // 是否为 FATE/Fudge 骰子
+	Count     int
+	Sides     int
+	IsFudge   bool
 	Keep      string // "all", "high" (^), "low" (v)
-	KeepCount int    // 取几个 (默认为 1，如果 Keep != "all")
+	KeepCount int
 }
 
 func (n *DiceExpr) Eval() (int, string, Statistics) {
 	rolls := make([]int, n.Count)
-	fudgeSymbols := make([]string, n.Count) // 用于 FATE 骰子的显示
+	fudgeSymbols := make([]string, n.Count)
 	stats := Statistics{
 		DiceCount: n.Count,
 	}
@@ -75,7 +71,7 @@ func (n *DiceExpr) Eval() (int, string, Statistics) {
 				fudgeSymbols[i] = "-"
 				stats.CriticalLow++ // For Fudge, - is min
 			default:
-				fudgeSymbols[i] = "_" // 使用 _ 代表 0/空面，视觉上更清晰
+				fudgeSymbols[i] = "_" // Use _ for 0/blank
 			}
 		} else {
 			// Standard Dice
@@ -96,18 +92,16 @@ func (n *DiceExpr) Eval() (int, string, Statistics) {
 	var rollStr string
 
 	if n.IsFudge {
-		// Fudge 骰子通常只做累加，极少有取高低的情况
 		sum := 0
 		for _, r := range rolls {
 			sum += r
 		}
 		result = sum
-		rollStr = fmt.Sprintf("[%s]", fmt.Sprintf("%v", fudgeSymbols)[1:len(fmt.Sprintf("%v", fudgeSymbols))-1]) // simple join
+		rollStr = fmt.Sprintf("[%s]", fmt.Sprintf("%v", fudgeSymbols)[1:len(fmt.Sprintf("%v", fudgeSymbols))-1])
 	} else {
-		// 处理特殊修饰符 ^ (取最大) 和 v (取最小)
+		// Handle modifiers ^ (keep high) and v (keep low)
 		switch n.Keep {
 		case "high":
-			// Copy for sorting
 			sortedRolls := make([]int, len(rolls))
 			copy(sortedRolls, rolls)
 			sort.Ints(sortedRolls)
@@ -162,7 +156,6 @@ func (n *DiceExpr) Eval() (int, string, Statistics) {
 			}
 
 		default:
-			// 默认累加
 			sum := 0
 			for _, r := range rolls {
 				sum += r
@@ -197,7 +190,7 @@ func (n *DiceExpr) String() string {
 	return fmt.Sprintf("[%dd%d%s]", n.Count, n.Sides, suffix)
 }
 
-// BinaryExpr 代表二元运算，例如 "A + B", "A * B"
+// BinaryExpr represents binary operations, e.g., "A + B", "A * B"
 type BinaryExpr struct {
 	Left  Expr
 	Right Expr

@@ -3,6 +3,6 @@
 {{ printf "%-15s" "User" }} | {{ printf "%-6s" "Dice" }} | {{ printf "%-8s" "Nat.Sum" }} | {{ printf "%-6s" "Crit.H" }} | {{ printf "%-6s" "Crit.L" }}
 --------------------------------------------------
 {{- range .Items }}
-{{ printf "%-15s" .DisplayID }} | {{ printf "%-6d" .DiceCount }} | {{ printf "%-8d" .NaturalSum }} | {{ printf "%-6d" .CriticalHigh }} | {{ printf "%-6d" .CriticalLow }}
+{{ printf "%-15s" (print .DisplayID " " .Badges) }} | {{ printf "%-6d" .DiceCount }} | {{ printf "%-8d" .NaturalSum }} | {{ printf "%-6d" .CriticalHigh }} | {{ printf "%-6d" .CriticalLow }}
 {{- end }}
 --------------------------------------------------

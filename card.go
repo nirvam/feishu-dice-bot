@@ -25,14 +25,14 @@ func constructCard(expression string, details string, total int) (string, error)
 		"body": map[string]interface{}{
 			"elements": []map[string]interface{}{
 				{
-					"tag":       "column_set",
-					"flex_mode": "none",
+					"tag":              "column_set",
+					"flex_mode":        "none",
 					"background_style": "grey", // Optional: adds a subtle background to the whole set
 					"columns": []map[string]interface{}{
 						{
-							"tag":    "column",
-							"width":  "weighted",
-							"weight": 3,
+							"tag":            "column",
+							"width":          "weighted",
+							"weight":         3,
 							"vertical_align": "top",
 							"elements": []map[string]interface{}{
 								{
@@ -52,10 +52,10 @@ func constructCard(expression string, details string, total int) (string, error)
 							},
 						},
 						{
-							"tag":    "column",
-							"width":  "weighted",
-							"weight": 1,
-							"vertical_align": "center", // Center the total vertically
+							"tag":              "column",
+							"width":            "weighted",
+							"weight":           1,
+							"vertical_align":   "center", // Center the total vertically
 							"horizontal_align": "center",
 							"elements": []map[string]interface{}{
 								{
@@ -92,7 +92,6 @@ func NewStatsCard(data stats.ReportData) (string, error) {
 		},
 	}
 
-	// Helper to create a column
 	createCol := func(content string, weight int) map[string]interface{} {
 		return map[string]interface{}{
 			"tag":    "column",
@@ -110,10 +109,10 @@ func NewStatsCard(data stats.ReportData) (string, error) {
 		}
 	}
 
-	// 1. Table Header
+	// Table Header
 	headerRow := map[string]interface{}{
-		"tag": "column_set",
-		"flex_mode": "none",
+		"tag":              "column_set",
+		"flex_mode":        "none",
 		"background_style": "grey",
 		"columns": []map[string]interface{}{
 			createCol("**Rank**", 1),
@@ -125,29 +124,22 @@ func NewStatsCard(data stats.ReportData) (string, error) {
 	}
 	elements = append(elements, headerRow)
 
-	// 2. Data Rows
+	// Data Rows
 	for i, item := range data.Items {
-		// Use @Mention if UserID is available, otherwise DisplayID
 		userStr := item.DisplayID
 		if item.UserID != "" {
 			userStr = fmt.Sprintf("<at id=\"%s\"></at>", item.UserID)
 		}
 
-		// Rank (1, 2, 3...)
-		rank := i + 1
-		rankIcon := strconv.Itoa(rank)
-		if rank == 1 {
-			rankIcon = "🥇"
-		} else if rank == 2 {
-			rankIcon = "🥈"
-		} else if rank == 3 {
-			rankIcon = "🥉"
+		if item.Badges != "" {
+			userStr = userStr + " " + item.Badges
 		}
 
+		rankIcon := strconv.Itoa(i + 1)
 		critStr := fmt.Sprintf("H:%d L:%d", item.CriticalHigh, item.CriticalLow)
 
 		row := map[string]interface{}{
-			"tag": "column_set",
+			"tag":       "column_set",
 			"flex_mode": "none",
 			"columns": []map[string]interface{}{
 				createCol(rankIcon, 1),
@@ -161,7 +153,7 @@ func NewStatsCard(data stats.ReportData) (string, error) {
 	}
 
 	card := map[string]interface{}{
-		"schema": "2.0", // Explicitly use schema 2.0 for advanced layout support if needed
+		"schema": "2.0",
 		"config": map[string]interface{}{
 			"wide_screen_mode": true,
 		},

@@ -68,6 +68,7 @@ func (sm *StatsManager) RecordRoll(userID string, rollStats dice.Statistics) {
 type ReportItem struct {
 	DisplayID    string
 	UserID       string // Added for card mentions
+	Badges       string // 👑 or 🃏
 	DiceCount    int
 	NaturalSum   int
 	CriticalHigh int
@@ -85,27 +86,58 @@ func (sm *StatsManager) GetReportData() ReportData {
 	sm.mu.RLock()
 	defer sm.mu.RUnlock()
 
-	// Convert map to slice for sorting and display
 	var statsList []*UserStats
 	for _, s := range sm.users {
 		statsList = append(statsList, s)
 	}
 
-	// Sort by Natural Sum (descending) as a default ranking
+	// Sort by Natural Sum (descending) as a default ranking (Activity)
 	sort.Slice(statsList, func(i, j int) bool {
 		return statsList[i].NaturalSum > statsList[j].NaturalSum
 	})
 
-	// Prepare data
+	// Calculate Max Rates for badges
+	var maxHighRate, maxLowRate float64
+
+	for _, s := range statsList {
+		if s.DiceCount == 0 {
+			continue
+		}
+		highRate := float64(s.CriticalHigh) / float64(s.DiceCount)
+		lowRate := float64(s.CriticalLow) / float64(s.DiceCount)
+
+		if highRate > maxHighRate {
+			maxHighRate = highRate
+		}
+		if lowRate > maxLowRate {
+			maxLowRate = lowRate
+		}
+	}
+
 	items := make([]ReportItem, len(statsList))
 	for i, s := range statsList {
 		displayID := s.UserID
 		if len(displayID) > 8 {
 			displayID = displayID[:8] + ".."
 		}
+
+		badges := ""
+		if s.DiceCount > 0 {
+			highRate := float64(s.CriticalHigh) / float64(s.DiceCount)
+			lowRate := float64(s.CriticalLow) / float64(s.DiceCount)
+
+			if maxHighRate > 0 && highRate >= maxHighRate {
+				badges += "👑"
+			}
+			if maxLowRate > 0 && lowRate >= maxLowRate {
+				badges += "🃏"
+			}
+		}
+
 		items[i] = ReportItem{
 			DisplayID:    displayID,
 			UserID:       s.UserID,
+			Badges:       badges,
 			DiceCount:    s.DiceCount,
 			NaturalSum:   s.NaturalSum,
 			CriticalHigh: s.CriticalHigh,

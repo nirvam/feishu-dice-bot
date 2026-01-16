@@ -1,26 +1,23 @@
 package dice
 
 import (
-		"unicode"
+	"unicode"
 )
-// ==========================================
-// 2. Lexer (词法分析)
-// ==========================================
 
 type TokenType int
 
 const (
 	TOKEN_EOF TokenType = iota
 	TOKEN_INT
-	TOKEN_D      // d 或 D
-	TOKEN_PLUS   // +
-	TOKEN_MINUS  // -
-	TOKEN_MUL    // *
-	TOKEN_LPAREN // (
-	TOKEN_RPAREN // )
-	TOKEN_HIGH   // ^
-	TOKEN_LOW    // v
-	TOKEN_F      // F (Fudge Dice)
+	TOKEN_D
+	TOKEN_PLUS
+	TOKEN_MINUS
+	TOKEN_MUL
+	TOKEN_LPAREN
+	TOKEN_RPAREN
+	TOKEN_HIGH
+	TOKEN_LOW
+	TOKEN_F
 )
 
 type Token struct {
@@ -38,7 +35,6 @@ func NewLexer(input string) *Lexer {
 }
 
 func (l *Lexer) NextToken() Token {
-	// 跳过空格
 	for l.pos < len(l.input) && unicode.IsSpace(rune(l.input[l.pos])) {
 		l.pos++
 	}
@@ -49,7 +45,6 @@ func (l *Lexer) NextToken() Token {
 
 	ch := l.input[l.pos]
 
-	// 处理数字
 	if unicode.IsDigit(rune(ch)) {
 		start := l.pos
 		for l.pos < len(l.input) && unicode.IsDigit(rune(l.input[l.pos])) {
@@ -58,8 +53,7 @@ func (l *Lexer) NextToken() Token {
 		return Token{Type: TOKEN_INT, Value: l.input[start:l.pos]}
 	}
 
-	// 处理符号
-	l.pos++ // 移动指针
+	l.pos++
 	switch ch {
 	case 'd', 'D':
 		return Token{Type: TOKEN_D, Value: "d"}
@@ -81,5 +75,5 @@ func (l *Lexer) NextToken() Token {
 		return Token{Type: TOKEN_LOW, Value: "v"}
 	}
 
-	return Token{Type: TOKEN_EOF} // 未知字符简单处理为 EOF 或 报错
+	return Token{Type: TOKEN_EOF}
 }
