@@ -13,7 +13,7 @@ Factor     = "(" , Expression , ")"
            | Dice
            | Integer ;
 
-Dice       = [ Integer ] , ("d" | "D") , DiceType , [ Modifier ] ;
+Dice       = [ Integer ] , ("d" | "D") , DiceType , [ Modifier ] , [ "!" ] ;
 
 DiceType   = "F" | "f" | Integer ;
 
@@ -38,3 +38,5 @@ digit      = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
     *   **Modifier** (Optional):
         *   `^` or `^n`: Keep Highest n (defaults to 1). (e.g., `4d6^3` rolls four d6s and sums the highest 3).
         *   `v` or `vn`: Keep Lowest n (defaults to 1). (e.g., `2d20v` rolls two d20s and takes the lowest 1).
+    *   **! (Exploding)** (Optional):
+        *   If `!` is appended, the dice will "explode". Whenever the maximum possible value is rolled on a die, it is rolled again and the additional roll is added to the total. (e.g., `d6!` for an exploding six-sided die).

@@ -7,6 +7,9 @@ import (
 // Roll parses and evaluates a dice expression string.
 // It returns the total result, a string representation of the parsed expression,
 // the collected statistics of the roll, and an error if the expression is invalid.
+//
+// Deprecated: Use ParticipleRoll instead. This function is retained for backward
+// compatibility but will be removed in future versions.
 func Roll(expression string) (total int, details string, stats Statistics, err error) {
 	// The parser uses panic for error handling. We recover here to turn panics
 	// into a regular error return.

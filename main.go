@@ -120,7 +120,7 @@ func handleMessage(ctx context.Context, client *lark.Client, event *larkim.P2Mes
 		return nil
 	}
 
-	total, result, rollStats, err := dice.Roll(text)
+	total, result, rollStats, err := dice.ParticipleRoll(text)
 	if err != nil {
 		result = err.Error()
 	} else {
